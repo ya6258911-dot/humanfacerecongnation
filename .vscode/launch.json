@@ -1,0 +1,25 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "▶ Run Web App (Browser)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/app.py",
+            "console": "integratedTerminal",
+            "justMyCode": true,
+            "env": {
+                "FLASK_ENV": "development",
+                "FLASK_DEBUG": "0"
+            }
+        },
+        {
+            "name": "▶ Run Desktop Window",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/emotion_detector.py",
+            "console": "integratedTerminal",
+            "justMyCode": true
+        }
+    ]
+}

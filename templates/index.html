@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EMOTION AI // Sci-Fi HUD Interface</title>
+  
+  <!-- Font and Socket.IO -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&family=Inter:wght@300;400;600&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+  
+  <!-- MediaPipe FaceMesh CDNs -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+  
+  <style>
+    /* ── Futuristic Reset & Cyber Theme ──────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #030408;
+      --panel-bg: rgba(10, 14, 26, 0.45);
+      --panel-border: rgba(0, 240, 255, 0.15);
+      --neon-cyan: #00f0ff;
+      --neon-purple: #bd00ff;
+      --neon-green: #39ff14;
+      --neon-red: #ff0055;
+      --text: #d0f4f7;
+      --text-muted: #5e8487;
+      --glow-cyan: 0 0 15px rgba(0, 240, 255, 0.25);
+      --glow-purple: 0 0 15px rgba(189, 0, 255, 0.25);
+      --radius: 12px;
+      --font-mono: 'Share Tech Mono', monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Cybernetic Breathing Background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: 
+        radial-gradient(circle at 10% 20%, rgba(0, 240, 255, 0.05) 0%, transparent 45%),
+        radial-gradient(circle at 90% 80%, rgba(189, 0, 255, 0.05) 0%, transparent 45%),
+        linear-gradient(rgba(10, 10, 15, 0.95), rgba(3, 4, 8, 1));
+      pointer-events: none;
+      z-index: -1;
+      animation: bgPulse 12s ease-in-out infinite;
+    }
+
+    @keyframes bgPulse {
+      0%, 100% { opacity: 0.9; }
+      50% { opacity: 1; }
+    }
+
+    /* Scanlines Overlay */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+      background-size: 100% 4px;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.45;
+    }
+
+    /* ── Main App Layout ─────────────────────────────────────────────── */
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 16px;
+      gap: 16px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 24px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(20px);
+      box-shadow: var(--glow-cyan);
+    }
+
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 28px; height: 28px;
+      border: 2px solid var(--neon-cyan);
+      border-radius: 50%;
+      position: relative;
+      animation: logoRotate 6s linear infinite;
+    }
+
+    .logo-icon::before {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px;
+      right: 2px; bottom: 2px;
+      border: 1px dashed var(--neon-purple);
+      border-radius: 50%;
+    }
+
+    @keyframes logoRotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .logo-text {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, var(--neon-cyan), var(--neon-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+    }
+
+    .system-status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    .pulse-dot {
+      width: 8px; height: 8px;
+      background: var(--neon-cyan);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--neon-cyan);
+      animation: dotBlink 1.5s ease-in-out infinite;
+    }
+
+    @keyframes dotBlink {
+      0%, 100% { opacity: 0.3; filter: brightness(0.5); }
+      50% { opacity: 1; filter: brightness(1.2); }
+    }
+
+    /* Columns Grid */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 310px 1fr 340px;
+      gap: 16px;
+      min-height: 0; /* Important for scroll */
+    }
+
+    /* Glassmorphic Panel Cards */
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(20px);
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      min-height: 0; /* Enable scroll inside */
+      box-shadow: inset 0 0 15px rgba(0, 240, 255, 0.05);
+      transition: all 0.3s;
+    }
+
+    .hud-card:hover {
+      border-color: rgba(0, 240, 255, 0.3);
+      box-shadow: inset 0 0 20px rgba(0, 240, 255, 0.08), 0 0 10px rgba(0, 240, 255, 0.05);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.1);
+      padding-bottom: 8px;
+    }
+
+    .card-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--neon-cyan);
+      text-transform: uppercase;
+      text-shadow: 0 0 5px rgba(0, 240, 255, 0.2);
+    }
+
+    .card-subtitle-mono {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Left Column: Diagnostics ────────────────────────────────────── */
+    .diagnostic-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    .diag-label {
+      color: var(--text-muted);
+    }
+
+    .diag-value {
+      color: var(--neon-cyan);
+      text-align: right;
+    }
+
+    .diag-value.success { color: var(--neon-green); }
+    .diag-value.warning { color: var(--neon-purple); }
+
+    .console-logs {
+      margin-top: 14px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(0, 240, 255, 0.08);
+      border-radius: 6px;
+      padding: 10px;
+      flex: 1;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .console-line {
+      line-height: 1.3;
+      word-break: break-all;
+    }
+    .console-line.info { color: var(--text-muted); }
+    .console-line.action { color: var(--neon-cyan); }
+    .console-line.alert { color: var(--neon-purple); }
+
+    /* ── Middle Column: Main HUD Camera ──────────────────────────────── */
+    .center-hud {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hud-viewscreen-wrapper {
+      flex: 1;
+      position: relative;
+      background: #020205;
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 0 25px rgba(0, 240, 255, 0.1);
+    }
+
+    /* High Tech Bracket Borders */
+    .hud-viewscreen-wrapper::before,
+    .hud-viewscreen-wrapper::after {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      border: 2px solid var(--neon-cyan);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .hud-viewscreen-wrapper::before { top: 12px; left: 12px; border-right: 0; border-bottom: 0; }
+    .hud-viewscreen-wrapper::after { bottom: 12px; right: 12px; border-left: 0; border-top: 0; }
+
+    #webcam {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1); /* Handled container mirror */
+      display: none; /* Processing only */
+    }
+
+    #hudCanvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+    }
+
+    /* Screen mirror parent wrapper */
+    .video-mirror-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform: scaleX(-1); /* CSS Mirroring */
+    }
+
+    .placeholder-view {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      z-index: 8;
+      background: rgba(4, 5, 10, 0.85);
+      backdrop-filter: blur(5px);
+      text-align: center;
+    }
+
+    .placeholder-icon {
+      font-size: 3rem;
+      animation: pulseGlow 2.5s infinite;
+      filter: drop-shadow(0 0 8px var(--neon-cyan));
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 0.4; }
+      50% { transform: scale(1.08); opacity: 0.85; }
+    }
+
+    .placeholder-text {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.9rem;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+    }
+
+    /* Core Status Strip */
+    .core-emotion-strip {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      backdrop-filter: blur(20px);
+      box-shadow: var(--glow-cyan);
+    }
+
+    .core-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+    }
+
+    .core-value-badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(0, 240, 255, 0.08);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      padding: 6px 18px;
+      border-radius: 100px;
+      box-shadow: inset 0 0 8px rgba(0, 240, 255, 0.1);
+      transition: all 0.4s;
+    }
+
+    .core-emoji {
+      font-size: 1.6rem;
+      animation: emojiPulse 0.4s ease-out;
+    }
+
+    .core-text {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 1.35rem;
+      letter-spacing: 2px;
+      color: var(--neon-cyan);
+      text-transform: uppercase;
+    }
+
+    @keyframes emojiPulse {
+      0% { transform: scale(0.6); }
+      70% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+
+    /* Camera Actions Panel */
+    .controls-strip {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn-cyber {
+      flex: 1;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      border: 1px solid var(--panel-border);
+      background: rgba(0, 240, 255, 0.03);
+      color: var(--text);
+      transition: all 0.25s;
+      box-shadow: inset 0 0 10px rgba(0, 240, 255, 0.05);
+    }
+
+    .btn-cyber:hover:not(:disabled) {
+      border-color: var(--neon-cyan);
+      color: #fff;
+      background: rgba(0, 240, 255, 0.1);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.2), inset 0 0 10px rgba(0, 240, 255, 0.1);
+    }
+
+    .btn-cyber.active {
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(189, 0, 255, 0.15));
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
+      color: #fff;
+    }
+
+    .btn-cyber.stop {
+      border-color: rgba(255, 0, 85, 0.2);
+    }
+
+    .btn-cyber.stop:hover:not(:disabled) {
+      border-color: var(--neon-red);
+      background: rgba(255, 0, 85, 0.1);
+      box-shadow: 0 0 12px rgba(255, 0, 85, 0.2);
+    }
+
+    .btn-cyber:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* ── Right Column: Analyzer ──────────────────────────────────────── */
+    .spectrum-bars-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .spectrum-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .spectrum-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .spectrum-labels .val {
+      color: var(--text);
+    }
+
+    .spectrum-track {
+      height: 8px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(0, 240, 255, 0.08);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .spectrum-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 2px;
+      background: var(--neon-cyan);
+      box-shadow: 0 0 8px var(--neon-cyan);
+      transition: width 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    /* Speech Controls Box */
+    .speech-box {
+      margin-top: 14px;
+      border: 1px dashed rgba(0, 240, 255, 0.15);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .speech-toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .slider-row label {
+      width: 50px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      height: 4px;
+      background: rgba(0,0,0,0.5);
+      border-radius: 10px;
+      outline: none;
+      accent-color: var(--neon-cyan);
+    }
+
+    .voice-select-box {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      background: #020205;
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      padding: 4px 6px;
+      border-radius: 4px;
+      outline: none;
+      width: 100%;
+    }
+
+    /* History Grid */
+    .history-nodes {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .history-node {
+      width: 32px; height: 32px;
+      background: rgba(0, 240, 255, 0.05);
+      border: 1px solid rgba(0, 240, 255, 0.15);
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: 1.15rem;
+      animation: nodeSpawn 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+
+    @keyframes nodeSpawn {
+      from { transform: scale(0) rotate(-45deg); opacity: 0; }
+      to { transform: scale(1) rotate(0); opacity: 1; }
+    }
+
+    /* ── Responsive styling ────────────────────────────────────────── */
+    @media (max-width: 1100px) {
+      main {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+      body {
+        overflow-y: auto;
+        height: auto;
+      }
+      .app-container {
+        height: auto;
+      }
+      .hud-viewscreen-wrapper {
+        aspect-ratio: 16/9;
+        height: 400px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Screen Scanlines -->
+  <div class="scanlines"></div>
+
+  <div class="app-container">
+    
+    <!-- HEADER -->
+    <header>
+      <div class="logo-area">
+        <div class="logo-icon"></div>
+        <div class="logo-text">EMOTION AI</div>
+      </div>
+      <div class="system-status-indicator">
+        <div class="pulse-dot"></div>
+        <span id="systemStateText">HUD // ONLINE</span>
+      </div>
+    </header>
+
+    <!-- GRID LAYOUT -->
+    <main>
+      
+      <!-- LEFT PANEL: DIAGNOSTICS & CONTEXT -->
+      <section class="hud-card">
+        <div class="card-header">
+          <h2 class="card-title">Diagnostics</h2>
+          <span class="card-subtitle-mono">Sys.Status</span>
+        </div>
+        
+        <div class="diagnostic-item">
+          <span class="diag-label">Engine Mode:</span>
+          <span class="diag-value">WebAssembly / CPU</span>
+        </div>
+        <div class="diagnostic-item">
+          <span class="diag-label">FPS Output:</span>
+          <span id="diagFps" class="diag-value">--</span>
+        </div>
+        <div class="diagnostic-item">
+          <span class="diag-label">Active Frame Lock:</span>
+          <span id="diagLock" class="diag-value success">OFF</span>
+        </div>
+        <div class="diagnostic-item">
+          <span class="diag-label">Inference Lag:</span>
+          <span id="diagLag" class="diag-value">--</span>
+        </div>
+        <div class="diagnostic-item">
+          <span class="diag-label">Node Count:</span>
+          <span class="diag-value">468 (Mesh)</span>
+        </div>
+
+        <div class="card-header" style="margin-top: 14px;">
+          <h2 class="card-title">Contextual Analysis</h2>
+          <span class="card-subtitle-mono">Biometrics</span>
+        </div>
+        
+        <div class="diagnostic-item">
+          <span class="diag-label">Face Size:</span>
+          <span id="bioFaceSize" class="diag-value">--</span>
+        </div>
+        <div class="diagnostic-item">
+          <span class="diag-label">Smile Index:</span>
+          <span id="bioSmile" class="diag-value">--</span>
+        </div>
+        <div class="diagnostic-item">
+          <span class="diag-label">Eye State:</span>
+          <span id="bioEyes" class="diag-value">--</span>
+        </div>
+        <div class="diagnostic-item">
+          <span class="diag-label">Head Yaw:</span>
+          <span id="bioYaw" class="diag-value">--</span>
+        </div>
+        <div class="diagnostic-item">
+          <span class="diag-label">Head Pitch:</span>
+          <span id="bioPitch" class="diag-value">--</span>
+        </div>
+
+        <!-- Terminal Logs output -->
+        <div class="console-logs" id="consoleLogs">
+          <div class="console-line info">[SYSTEM INITIATED] Waiting for camera start...</div>
+        </div>
+      </section>
+
+      <!-- MIDDLE PANEL: THE VIEWPORT & SCREEN CONTROL -->
+      <section class="center-hud">
+        
+        <!-- Viewport Box -->
+        <div class="hud-viewscreen-wrapper">
+          
+          <!-- Local Mirror container -->
+          <div class="video-mirror-container" id="mirrorContainer">
+            <!-- Hidden Video Feed -->
+            <video id="webcam" autoplay playsinline muted></video>
+            
+            <!-- Output drawing canvas -->
+            <canvas id="hudCanvas"></canvas>
+          </div>
+
+          <!-- Video Start Placeholder -->
+          <div class="placeholder-view" id="hudPlaceholder">
+            <div class="placeholder-icon">👁️</div>
+            <div class="placeholder-text">INITIATE FACIAL SCANNING MODULE</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); max-width: 300px;">Click 'Start Recognition' to run local neural tracking with voice feedback</div>
+          </div>
+
+        </div>
+
+        <!-- Dominant Emotion Status Strip -->
+        <div class="core-emotion-strip">
+          <div class="core-title">CORE EMOTION ENGINE</div>
+          <div class="core-value-badge">
+            <span class="core-emoji" id="badgeEmoji">😐</span>
+            <span class="core-text" id="badgeName">NEUTRAL</span>
+          </div>
+        </div>
+
+        <!-- Control Buttons -->
+        <div class="controls-strip">
+          <button class="btn-cyber" id="btnStart" onclick="startScanning()">Start Recognition</button>
+          <button class="btn-cyber stop" id="btnStop" onclick="stopScanning()" disabled>Terminate Module</button>
+        </div>
+
+      </section>
+
+      <!-- RIGHT PANEL: SPECTRUM ANALYZER & SYSTEM VOICE -->
+      <section class="hud-card">
+        
+        <div class="card-header">
+          <h2 class="card-title">Spectrum Analysis</h2>
+          <span class="card-subtitle-mono">Neural Scores</span>
+        </div>
+
+        <!-- Neon Bars List -->
+        <div class="spectrum-bars-list" id="spectrumBars">
+          <!-- Filled by JS -->
+        </div>
+
+        <div class="card-header" style="margin-top: 14px;">
+          <h2 class="card-title">System Voice Engine</h2>
+          <span class="card-subtitle-mono">Voice Synthesizer</span>
+        </div>
+
+        <!-- Voice synthesis settings -->
+        <div class="speech-box">
+          <div class="speech-toggle-row">
+            <span>VOICE FEEDBACK</span>
+            <input type="checkbox" id="voiceToggle" checked style="accent-color: var(--neon-cyan);"/>
+          </div>
+
+          <div class="speech-toggle-row">
+            <span>URDU / HINDI LOGIC</span>
+            <input type="checkbox" id="urduToggle" style="accent-color: var(--neon-purple);"/>
+          </div>
+
+          <div class="slider-row">
+            <label>RATE</label>
+            <input type="range" id="voiceRate" min="0.5" max="1.5" step="0.1" value="1.0"/>
+          </div>
+
+          <div class="slider-row">
+            <label>VOLUME</label>
+            <input type="range" id="voiceVol" min="0" max="1" step="0.1" value="0.9"/>
+          </div>
+
+          <div class="slider-row">
+            <select class="voice-select-box" id="voiceSelect">
+              <option value="">Auto Select Voice</option>
+            </select>
+          </div>
+
+          <button class="btn-cyber" style="padding: 6px; font-size: 0.65rem;" onclick="testSpeech()">Trigger Speech Test</button>
+        </div>
+
+        <div class="card-header" style="margin-top: 14px;">
+          <h2 class="card-title">Scanner History</h2>
+          <span class="card-subtitle-mono">Recent Logs</span>
+        </div>
+
+        <!-- Scrolling History strip -->
+        <div class="history-nodes" id="historyNodes">
+          <div style="font-family: var(--font-mono); font-size: 0.72rem; color:var(--text-muted)">Buffer Empty</div>
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Hidden Crop Canvas for server-side processing -->
+  <canvas id="cropCanvas" width="64" height="64" style="display:none;"></canvas>
+
+  <script>
+    // ── Global Variables & Config ────────────────────────────────────
+    const socket = io();
+    let isWebcamRunning = false;
+    let cameraInstance = null;
+    let faceMeshInstance = null;
+    let lastVoiceText = "";
+    let lastVoiceTime = 0;
+    
+    // Emotion Hex Map
+    const EMOTION_COLORS = {
+      happy: "#00f0ff",    // Cyan
+      sad: "#bd00ff",      // Purple
+      surprise: "#39ff14",  // Green
+      angry: "#ff0055",     // Red
+      fear: "#ff9e00",      // Orange
+      disgust: "#ffea00",   // Yellow
+      neutral: "#5e8487",   // Slate-cyan
+      contempt: "#ff5400"   // Rust-orange
+    };
+
+    const EMOTIONS = ["neutral", "happy", "surprise", "sad", "angry", "disgust", "fear", "contempt"];
+
+    // Dynamic voice expressions in two languages
+    const VOICE_PHRASES = {
+      en: {
+        happy: "Happiness detected. Enjoy the positive mood.",
+        sad: "Sadness detected. I hope things get better.",
+        surprise: "Surprise detected. That was unexpected.",
+        angry: "Anger detected. Please take a deep breath.",
+        fear: "Fear detected. Stay calm.",
+        disgust: "Disgust detected.",
+        neutral: "Neutral state. Diagnostics are normal.",
+        contempt: "Contempt detected."
+      },
+      ur: {
+        happy: "Khushi detect hui hai. Bohot achha mood hai.",
+        sad: "Ghamgeen haalat. Pareshan mat hon.",
+        surprise: "Hairat. Yeh gair mutawaqqe tha.",
+        angry: "Gussa detect hua hai. Thanda sans lein.",
+        fear: "Khauf detect hua. Sukun rakhein.",
+        disgust: "Nafrat ya chirchira-pan.",
+        neutral: "Aap normal lag rahe hain. Sab theek hai.",
+        contempt: "Naraazgi ya haqarat ke asaar."
+      }
+    };
+
+    const historyBuffer = [];
+    const MAX_HISTORY = 8;
+    
+    // Elements
+    const video = document.getElementById("webcam");
+    const canvas = document.getElementById("hudCanvas");
+    const ctx = canvas.getContext("2d");
+    const cropCanvas = document.getElementById("cropCanvas");
+    const cropCtx = cropCanvas.getContext("2d");
+
+    // Initialize HTML Bars
+    const barsContainer = document.getElementById("spectrumBars");
+    EMOTIONS.forEach(em => {
+      const row = document.createElement("div");
+      row.className = "spectrum-row";
+      row.innerHTML = `
+        <div class="spectrum-labels">
+          <span>${em}</span>
+          <span class="val" id="spec-val-${em}">0.0%</span>
+        </div>
+        <div class="spectrum-track">
+          <div class="spectrum-fill" id="spec-fill-${em}" style="background: ${EMOTION_COLORS[em]}; box-shadow: 0 0 10px ${EMOTION_COLORS[em]};"></div>
+        </div>
+      `;
+      barsContainer.appendChild(row);
+    });
+
+    // Populate browser voice dropdown list
+    function populateVoices() {
+      if (typeof speechSynthesis === 'undefined') return;
+      const select = document.getElementById("voiceSelect");
+      const voices = speechSynthesis.getVoices();
+      select.innerHTML = '<option value="">Auto Select Voice</option>';
+      voices.forEach(voice => {
+        const option = document.createElement("option");
+        option.value = voice.name;
+        option.textContent = `${voice.name} (${voice.lang})`;
+        select.appendChild(option);
+      });
+    }
+    populateVoices();
+    if (typeof speechSynthesis !== 'undefined' && speechSynthesis.onvoiceschanged !== undefined) {
+      speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    // ── Log Console updates ──────────────────────────────────────────
+    function sysLog(message, type = "info") {
+      const logs = document.getElementById("consoleLogs");
+      const time = new Date().toLocaleTimeString().split(' ')[0];
+      const line = document.createElement("div");
+      line.className = `console-line ${type}`;
+      line.textContent = `[${time}] ${message}`;
+      logs.appendChild(line);
+      logs.scrollTop = logs.scrollHeight;
+    }
+
+    // ── Local canvas drawings (HUD elements) ──────────────────────────
+    let hudScanLineY = 0;
+    let rotationAngle = 0;
+
+    function drawSciFiHUD(landmarks, faceBox) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      const width = canvas.width;
+      const height = canvas.height;
+
+      // Draw MediaPipe FaceMesh Tesselation (cyber grid lines)
+      if (landmarks) {
+        ctx.lineWidth = 0.5;
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.12)"; // Thin neon cyan
+        
+        FACEMESH_TESSELATION.forEach(conn => {
+          const s = conn.start !== undefined ? conn.start : conn[0];
+          const e = conn.end !== undefined ? conn.end : conn[1];
+          const ptS = landmarks[s];
+          const ptE = landmarks[e];
+          
+          ctx.beginPath();
+          ctx.moveTo(ptS.x * width, ptS.y * height);
+          ctx.lineTo(ptE.x * width, ptE.y * height);
+          ctx.stroke();
+        });
+
+        // Draw Contours (Thicker, solid neon lines around main features)
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.7)"; // Cyan contours
+        
+        const keyContours = [FACEMESH_LIPS, FACEMESH_LEFT_EYE, FACEMESH_RIGHT_EYE, FACEMESH_LEFT_EYEBROW, FACEMESH_RIGHT_EYEBROW, FACEMESH_FACE_OVAL];
+        keyContours.forEach(contour => {
+          contour.forEach(conn => {
+            const s = conn.start !== undefined ? conn.start : conn[0];
+            const e = conn.end !== undefined ? conn.end : conn[1];
+            const ptS = landmarks[s];
+            const ptE = landmarks[e];
+            
+            ctx.beginPath();
+            ctx.moveTo(ptS.x * width, ptS.y * height);
+            ctx.lineTo(ptE.x * width, ptE.y * height);
+            ctx.stroke();
+          });
+        });
+
+        // Draw Face scanning ring (Spinning HUD elements)
+        const fx = faceBox.cx * width;
+        const fy = faceBox.cy * height;
+        const radius = faceBox.radius * width * 1.3;
+
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(rotationAngle);
+        rotationAngle += 0.01; // spin speed
+
+        // Large dotted tracking circle
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 15]);
+        ctx.stroke();
+
+        // Corner tick brackets on target
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 10, -0.2, 0.2);
+        ctx.strokeStyle = "var(--neon-purple)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([]);
+        ctx.stroke();
+        
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 10, Math.PI - 0.2, Math.PI + 0.2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Target lock label text on HUD
+        ctx.font = "10px Share Tech Mono";
+        ctx.fillStyle = "rgba(0, 240, 255, 0.85)";
+        ctx.fillText(`SYS_LOCK: TARGET_01`, fx - radius, fy - radius - 15);
+        ctx.fillText(`YAW: ${faceBox.yawState} | PIT: ${faceBox.pitchState}`, fx - radius, fy + radius + 20);
+
+        // Highlight tracking node circles (eyes, nose, mouth corners)
+        const trackingNodes = [1, 33, 263, 61, 291, 10, 152];
+        trackingNodes.forEach(idx => {
+          const pt = landmarks[idx];
+          ctx.beginPath();
+          ctx.arc(pt.x * width, pt.y * height, 3, 0, 2 * Math.PI);
+          ctx.fillStyle = "var(--neon-green)";
+          ctx.fill();
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
+      }
+
+      // Draw sweeping scanner line
+      ctx.beginPath();
+      ctx.moveTo(0, hudScanLineY);
+      ctx.lineTo(width, hudScanLineY);
+      ctx.strokeStyle = "rgba(0, 240, 255, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      hudScanLineY += 3;
+      if (hudScanLineY > height) hudScanLineY = 0;
+    }
+
+    // ── Biometric and Orientation Calculations ─────────────────────────
+    function computeBiometrics(landmarks) {
+      if (!landmarks) return null;
+      
+      // Face bounding details
+      let minX = 1, maxX = 0, minY = 1, maxY = 0;
+      landmarks.forEach(pt => {
+        if (pt.x < minX) minX = pt.x;
+        if (pt.x > maxX) maxX = pt.x;
+        if (pt.y < minY) minY = pt.y;
+        if (pt.y > maxY) maxY = pt.y;
+      });
+
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const radius = (maxX - minX) / 2;
+      const faceSizePx = Math.round((maxX - minX) * canvas.width);
+
+      // Smile Index (mouth width / face width)
+      // Left mouth corner (61), Right mouth corner (291)
+      const mouthWidth = Math.hypot(landmarks[61].x - landmarks[291].x, landmarks[61].y - landmarks[291].y);
+      const faceWidth = Math.hypot(landmarks[234].x - landmarks[454].x, landmarks[234].y - landmarks[454].y);
+      const smileRatio = mouthWidth / (faceWidth + 1e-6);
+      
+      // Calibrate smile: 0.35 - 0.46
+      let smilePct = Math.max(0, Math.min(100, Math.round((smileRatio - 0.35) * 900)));
+
+      // Eye blink state (eye height / face height)
+      // Left Eye: upper (159), lower (145)
+      // Right Eye: upper (386), lower (374)
+      const leftEyeHeight = Math.abs(landmarks[159].y - landmarks[145].y);
+      const rightEyeHeight = Math.abs(landmarks[386].y - landmarks[374].y);
+      const normLeft = leftEyeHeight / (radius + 1e-6);
+      const normRight = rightEyeHeight / (radius + 1e-6);
+
+      let eyeState = "OPEN";
+      if (normLeft < 0.085 && normRight < 0.085) {
+        eyeState = "CLOSED / BLINK";
+      } else if (normLeft < 0.085) {
+        eyeState = "WINK LEFT";
+      } else if (normRight < 0.085) {
+        eyeState = "WINK RIGHT";
+      }
+
+      // Yaw (horizontal turn)
+      // Nose tip (1), Left eye corner (33), Right eye corner (263)
+      const leftYawDist = Math.abs(landmarks[1].x - landmarks[33].x);
+      const rightYawDist = Math.abs(landmarks[1].x - landmarks[263].x);
+      const yawRatio = leftYawDist / (rightYawDist + 1e-6);
+      let yawState = "CENTER";
+      if (yawRatio > 1.35) yawState = "TURNED RIGHT";
+      if (yawRatio < 0.7) yawState = "TURNED LEFT";
+
+      // Pitch (vertical tilt)
+      // Nose tip (1), forehead top (10), chin (152)
+      const topPitchDist = Math.abs(landmarks[1].y - landmarks[10].y);
+      const bottomPitchDist = Math.abs(landmarks[1].y - landmarks[152].y);
+      const pitchRatio = topPitchDist / (bottomPitchDist + 1e-6);
+      let pitchState = "NORMAL";
+      if (pitchRatio < 0.72) pitchState = "TILTED UP";
+      if (pitchRatio > 1.38) pitchState = "TILTED DOWN";
+
+      return {
+        cx, cy, radius, minX, maxX, minY, maxY,
+        faceSizePx,
+        smilePct,
+        eyeState,
+        yawState,
+        pitchState
+      };
+    }
+
+    // ── Frame extraction & Web Sockets ─────────────────────────────────
+    let lastProcessTime = 0;
+    
+    function processFrameForServer(landmarks, faceBox) {
+      const now = performance.now();
+      // Rate limit sending crops: once every 220ms (~4.5 FPS)
+      if (now - lastProcessTime < 220) return;
+      lastProcessTime = now;
+
+      // Extract crop coordinates in pixels relative to original video resolution
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return;
+
+      let x1 = faceBox.minX * vw;
+      let y1 = faceBox.minY * vh;
+      let w = (faceBox.maxX - faceBox.minX) * vw;
+      let h = (faceBox.maxY - faceBox.minY) * vh;
+
+      // Add padding to face crop to match model training aspect
+      const pad = w * 0.15;
+      x1 = Math.max(0, x1 - pad);
+      y1 = Math.max(0, y1 - pad);
+      w = Math.min(vw - x1, w + pad * 2);
+      h = Math.min(vh - y1, h + pad * 2);
+
+      // Draw crop to hidden canvas and send
+      cropCtx.drawImage(video, x1, y1, w, h, 0, 0, 64, 64);
+      const base64Crop = cropCanvas.toDataURL("image/jpeg", 0.85);
+      
+      const startInference = performance.now();
+      socket.emit("process_face", { img: base64Crop });
+      
+      // Store benchmark timer
+      socket.once("emotion_data", () => {
+        const latency = Math.round(performance.now() - startInference);
+        document.getElementById("diagLag").textContent = `${latency}ms`;
+      });
+    }
+
+    // ── Speech Feedback Logic ──────────────────────────────────────────
+    function speakEmotion(emotion) {
+      const toggle = document.getElementById("voiceToggle");
+      if (!toggle.checked) return;
+
+      const now = Date.now();
+      // Debounce and Rate Limit speech: Speak only if 3 seconds have passed
+      if (now - lastVoiceTime < 3000) return;
+
+      const urduChecked = document.getElementById("urduToggle").checked;
+      const langKey = urduChecked ? "ur" : "en";
+      const phrase = VOICE_PHRASES[langKey][emotion] || VOICE_PHRASES[langKey]["neutral"];
+
+      if (phrase === lastVoiceText && now - lastVoiceTime < 10000) {
+        // Don't repeat the exact same sentence unless 10 seconds pass
+        return;
+      }
+
+      if (typeof speechSynthesis !== 'undefined') {
+        // Cancel current talking to prioritize new emotion alert
+        speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(phrase);
+        
+        // Settings sliders
+        const selectedVoiceName = document.getElementById("voiceSelect").value;
+        if (selectedVoiceName) {
+          const voice = speechSynthesis.getVoices().find(v => v.name === selectedVoiceName);
+          if (voice) utterance.voice = voice;
+        } else {
+          // If Urdu is checked, try to find a Hindi/Urdu voice (lang code "hi" or "ur")
+          if (urduChecked) {
+            const defaultHiVoice = speechSynthesis.getVoices().find(v => v.lang.startsWith("hi") || v.lang.startsWith("ur"));
+            if (defaultHiVoice) utterance.voice = defaultHiVoice;
+          }
+        }
+        
+        utterance.rate = parseFloat(document.getElementById("voiceRate").value);
+        utterance.volume = parseFloat(document.getElementById("voiceVol").value);
+        
+        speechSynthesis.speak(utterance);
+        lastVoiceText = phrase;
+        lastVoiceTime = now;
+        sysLog(`[SPEECH OUT] ${phrase}`, "action");
+      }
+    }
+
+    function testSpeech() {
+      const curEmo = document.getElementById("badgeName").textContent.toLowerCase();
+      speakEmotion(curEmo || "neutral");
+    }
+
+    // ── Receive model outputs ──────────────────────────────────────────
+    socket.on("emotion_data", data => {
+      const { dominant, emoji, color, scores, faces } = data;
+      
+      // Update Core strip
+      const badge = document.querySelector(".core-value-badge");
+      const badgeName = document.getElementById("badgeName");
+      const badgeEmoji = document.getElementById("badgeEmoji");
+      
+      badgeEmoji.textContent = emoji;
+      badgeName.textContent = dominant;
+      badgeName.style.color = color;
+      badge.style.borderColor = color;
+      badge.style.boxShadow = `0 0 15px ${color}33, inset 0 0 10px ${color}11`;
+      
+      // Trigger voice synthesis
+      speakEmotion(dominant);
+
+      // Update Spectrum progress bars
+      EMOTIONS.forEach(em => {
+        const val = scores[em] || 0.0;
+        const fill = document.getElementById(`spec-fill-${em}`);
+        const text = document.getElementById(`spec-val-${em}`);
+        
+        if (fill) fill.style.width = `${val}%`;
+        if (text) text.textContent = `${val.toFixed(1)}%`;
+      });
+
+      // Update History nodes
+      if (historyBuffer.length === 0 || historyBuffer[0] !== emoji) {
+        historyBuffer.unshift(emoji);
+        if (historyBuffer.length > MAX_HISTORY) historyBuffer.pop();
+        
+        const nodesContainer = document.getElementById("historyNodes");
+        nodesContainer.innerHTML = historyBuffer.map(e => `
+          <div class="history-node">${e}</div>
+        `).join("");
+      }
+
+      sysLog(`Frame Classified: ${dominant.toUpperCase()} (${scores[dominant].toFixed(1)}%)`, "info");
+    });
+
+    // ── MediaPipe Core Loop ────────────────────────────────────────────
+    let lastFrameTime = 0;
+    let fpsSamples = [];
+
+    function onFaceMeshResults(results) {
+      // Calculate Frontend FPS
+      const now = performance.now();
+      const fps = Math.round(1000 / (now - lastFrameTime));
+      lastFrameTime = now;
+      fpsSamples.push(fps);
+      if (fpsSamples.length > 25) fpsSamples.shift();
+      const avgFps = Math.round(fpsSamples.reduce((a,b)=>a+b)/fpsSamples.length);
+      document.getElementById("diagFps").textContent = `${avgFps} FPS`;
+
+      if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+        document.getElementById("diagLock").textContent = "LOCKED";
+        document.getElementById("diagLock").className = "diag-value success";
+        
+        const landmarks = results.multiFaceLandmarks[0];
+        const biometrics = computeBiometrics(landmarks);
+        
+        if (biometrics) {
+          // Display diagnostics
+          document.getElementById("bioFaceSize").textContent = `${biometrics.faceSizePx}px`;
+          document.getElementById("bioSmile").textContent = `${biometrics.smilePct}%`;
+          document.getElementById("bioEyes").textContent = biometrics.eyeState;
+          document.getElementById("bioYaw").textContent = biometrics.yawState;
+          document.getElementById("bioPitch").textContent = biometrics.pitchState;
+          
+          // Draw Canvas overlay
+          drawSciFiHUD(landmarks, biometrics);
+          
+          // Send crop to server
+          processFrameForServer(landmarks, biometrics);
+        }
+      } else {
+        document.getElementById("diagLock").textContent = "OFF";
+        document.getElementById("diagLock").className = "diag-value warning";
+        
+        // Clear canvas but keep sweeps
+        drawSciFiHUD(null, null);
+      }
+    }
+
+    // ── Module Controls ────────────────────────────────────────────────
+    async function startScanning() {
+      sysLog("Initializing Camera feed & Neural meshes...", "action");
+      document.getElementById("systemStateText").textContent = "HUD // INITIALIZING";
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 } }
+        });
+        
+        video.srcObject = stream;
+        video.style.display = "block";
+        
+        document.getElementById("hudPlaceholder").style.display = "none";
+        document.getElementById("btnStart").disabled = true;
+        document.getElementById("btnStop").disabled = false;
+        
+        // Start MediaPipe
+        faceMeshInstance = new FaceMesh({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+        });
+
+        faceMeshInstance.setOptions({
+          maxNumFaces: 1,
+          refineLandmarks: true,
+          minDetectionConfidence: 0.55,
+          minTrackingConfidence: 0.55
+        });
+
+        faceMeshInstance.onResults(onFaceMeshResults);
+
+        cameraInstance = new Camera(video, {
+          onFrame: async () => {
+            // Match canvas dimensions dynamically to container bounds
+            const rect = canvas.getBoundingClientRect();
+            if (canvas.width !== rect.width || canvas.height !== rect.height) {
+              canvas.width = rect.width;
+              canvas.height = rect.height;
+            }
+            if (isWebcamRunning) {
+              await faceMeshInstance.send({ image: video });
+            }
+          },
+          width: 640,
+          height: 480
+        });
+
+        isWebcamRunning = true;
+        await cameraInstance.start();
+        
+        document.getElementById("systemStateText").textContent = "HUD // ACTIVE";
+        sysLog("Camera connected. Mesh lock complete.", "success");
+      } catch (e) {
+        console.error(e);
+        sysLog(`Camera activation failed: ${e.message}`, "alert");
+        stopScanning();
+      }
+    }
+
+    function stopScanning() {
+      sysLog("Shutting down scanner modules...", "action");
+      isWebcamRunning = false;
+      document.getElementById("systemStateText").textContent = "HUD // OFFLINE";
+
+      if (cameraInstance) {
+        cameraInstance.stop();
+        cameraInstance = null;
+      }
+      
+      if (video.srcObject) {
+        video.srcObject.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+      }
+      
+      video.style.display = "none";
+      document.getElementById("hudPlaceholder").style.display = "flex";
+      document.getElementById("btnStart").disabled = false;
+      document.getElementById("btnStop").disabled = true;
+
+      // Reset bars
+      EMOTIONS.forEach(em => {
+        const fill = document.getElementById(`spec-fill-${em}`);
+        const text = document.getElementById(`spec-val-${em}`);
+        if (fill) fill.style.width = "0%";
+        if (text) text.textContent = "0.0%";
+      });
+
+      // Clear canvas
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      document.getElementById("diagFps").textContent = "--";
+      document.getElementById("diagLock").textContent = "OFF";
+      document.getElementById("diagLag").textContent = "--";
+      
+      sysLog("Modules terminated.", "info");
+    }
+
+    // Hot reload voice lists
+    window.addEventListener("load", () => {
+      setTimeout(populateVoices, 1000);
+    });
+  </script>
+</body>
+</html>

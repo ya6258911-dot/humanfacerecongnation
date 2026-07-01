@@ -1,0 +1,8 @@
+opencv-python
+deepface
+tf-keras
+numpy
+Pillow
+flask
+flask-socketio
+eventlet
